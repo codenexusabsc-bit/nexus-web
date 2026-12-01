@@ -17,12 +17,14 @@ create table storage.objects (id uuid primary key default gen_random_uuid(), buc
 alter table storage.objects enable row level security;
 grant select, insert, delete on storage.objects to authenticated;
 `);
-for (const f of ["001_profiles.sql", "002_carpeta_compartida.sql", "003_sitio.sql", "004_agenda.sql", "005_documentos.sql", "006_firmas.sql", "007_sitio_borrador.sql", "008_cotizaciones.sql", "009_prospectos_tareas.sql", "010_actividad.sql", "011_portafolio.sql", "012_contabilidad.sql"]) {
+for (const f of ["001_profiles.sql", "002_carpeta_compartida.sql", "003_sitio.sql", "004_agenda.sql", "005_documentos.sql", "006_firmas.sql", "007_sitio_borrador.sql", "008_cotizaciones.sql", "009_prospectos_tareas.sql", "010_actividad.sql", "011_portafolio.sql", "012_contabilidad.sql", "013_cambio_contrasena.sql"]) {
+  // Socio que ya existía antes de 013: conserva su contraseña
+  if (f === "013_cambio_contrasena.sql") await db.exec(`insert into auth.users (id, email) values ('44444444-4444-4444-4444-444444444444','old@x')`);
   await db.exec(readFileSync(M + f, "utf8")); console.log("✓", f);
 }
 const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222", X = "33333333-3333-3333-3333-333333333333";
 await db.exec(`insert into auth.users (id, email) values ('${A}','a@x'),('${B}','b@x'),('${X}','x@x');
-update public.profiles set role='partner' where id in ('${A}','${B}');`);
+update public.profiles set role='partner', must_change_password=false where id in ('${A}','${B}');`);
 const as = async (uid, sql) => {
   await db.exec(`set role authenticated; select set_config('test.uid','${uid}',false);`);
   try { return await db.query(sql); } finally { await db.exec("reset role;"); }
@@ -32,7 +34,7 @@ const ok = (c, m) => { if (c) pass++; else fail++; console.log(c ? "  ok " : "  
 const proj = (await db.query("select id from public.projects where name='Interno Nexus'")).rows[0].id;
 ok((await as(A, "select * from public.projects")).rows.length === 3, "socio ve 3 proyectos");
 ok((await as(X, "select * from public.projects")).rows.length === 0, "no socio no ve proyectos");
-ok((await as(A, "select * from public.profiles")).rows.length === 3, "socio ve perfiles");
+ok((await as(A, "select * from public.profiles")).rows.length === 4, "socio ve perfiles");
 ok((await as(X, "select * from public.profiles")).rows.length === 1, "no socio solo su perfil");
 const f1 = (await as(A, `select public.register_file_version('${proj}','RUT.pdf','${proj}/a1',100,'application/pdf','nota') id`)).rows[0].id;
 const f2 = (await as(B, `select public.register_file_version('${proj}','rut.PDF','${proj}/a2',200,'application/pdf','') id`)).rows[0].id;
@@ -212,5 +214,18 @@ ok(err !== null, "la llave del archivo debe estar bajo contabilidad/");
 await as(A, `delete from public.ledger_entries where concept = 'Saldo'`);
 ok((await db.query(`select status from public.collection_accounts where id = '${accId}'`)).rows[0].status === "pagada", "borrar un comprobante no devuelve la cuenta a pendiente");
 ok((await logs(A)).some((l) => l.table_name === "ledger_entries" && l.action === "borrar"), "borrar un movimiento queda registrado");
+// cambio obligatorio de contraseña (013)
+ok((await db.query("select must_change_password m from public.profiles where id='44444444-4444-4444-4444-444444444444'")).rows[0].m === false, "socio previo a 013 no debe cambiar contraseña");
+const N = "55555555-5555-5555-5555-555555555555";
+await db.exec(`insert into auth.users (id, email) values ('${N}','n@x'); update public.profiles set role='partner' where id='${N}';`);
+ok((await as(N, `select must_change_password m from public.profiles where id='${N}'`)).rows[0].m === true, "usuario nuevo debe cambiar su contraseña temporal");
+ok((await as(N, "select public.is_partner() p")).rows[0].p === false, "con contraseña temporal no es socio para RLS");
+ok((await as(N, "select * from public.projects")).rows.length === 0, "con contraseña temporal no ve proyectos");
+ok((await as(N, "select * from public.profiles")).rows.length === 1, "con contraseña temporal solo ve su perfil");
+await db.exec(`update public.profiles set must_change_password=false where id='${N}'`);
+ok((await as(N, "select public.is_partner() p")).rows[0].p === true, "tras cambiarla vuelve a ser socio");
+err = null; try { await as(N, `update public.profiles set must_change_password=false where id='${N}'`); } catch (e) { err = e.message; }
+ok(err !== null, "el usuario no puede saltarse el cambio de contraseña");
+ok((await as(A, `update public.profiles set full_name='Ana' where id='${A}' returning id`)).rows.length === 1, "el usuario sigue editando su nombre");
 console.log(`\n${pass} ok, ${fail} fallas`);
 process.exit(fail ? 1 : 0);

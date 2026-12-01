@@ -6,8 +6,9 @@ import { NextResponse, type NextRequest } from "next/server";
  * (landing, presentación, firma por enlace, verificación).
  * - "/panel"       panel privado de los socios
  * - "/restablecer" nueva contraseña (requiere la sesión del enlace de recuperación)
+ * - "/cambiar-contrasena" cambio obligatorio de la contraseña temporal
  */
-const PRIVATE_PATHS = ["/panel", "/restablecer"];
+const PRIVATE_PATHS = ["/panel", "/restablecer", "/cambiar-contrasena"];
 
 function isPrivatePath(pathname: string): boolean {
   return PRIVATE_PATHS.some(

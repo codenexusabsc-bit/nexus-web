@@ -17,6 +17,21 @@ export interface CurrentUser {
  * `cache` evita repetir la consulta dentro de la misma petición.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
+  const { mustChangePassword, ...user } = await loadPartner();
+  // Contraseña temporal: nada del panel hasta que el socio la cambie.
+  if (mustChangePassword) {
+    redirect("/cambiar-contrasena");
+  }
+  return user;
+});
+
+/**
+ * Igual que getCurrentUser, pero deja pasar al socio que aún tiene la
+ * contraseña temporal. Solo para la página y la acción de cambiarla.
+ */
+export const getPartnerForPasswordChange = cache(async () => loadPartner());
+
+const loadPartner = cache(async (): Promise<CurrentUser & { mustChangePassword: boolean }> => {
   const supabase = await createClient();
 
   const { data: claimsData } = await supabase.auth.getClaims();
@@ -40,7 +55,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, title, role")
+    .select("full_name, title, role, must_change_password")
     .eq("id", claims.sub)
     .single();
 
@@ -55,6 +70,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
     email: typeof claims.email === "string" ? claims.email : "",
     fullName: profile.full_name,
     title: profile.title,
+    mustChangePassword: profile.must_change_password === true,
   };
 });
 

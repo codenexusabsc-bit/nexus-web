@@ -23,7 +23,9 @@ Netlify → Site configuration → Environment variables (las mismas de `.env.ex
 El registro público está deshabilitado. Para dar acceso a un socio:
 
 1. Supabase → **Authentication → Users → Add user → Create new user**, con correo,
-   contraseña y **Auto Confirm User** marcado. El trigger crea su perfil con rol `none`.
+   una **contraseña temporal** y **Auto Confirm User** marcado. El trigger crea su perfil
+   con rol `none` y `must_change_password = true`: en su primer ingreso el panel lo lleva
+   a `/cambiar-contrasena` y no lo deja seguir hasta que cree la suya.
 2. Supabase → **SQL Editor**, activar el rol de socio:
 
 ```sql
@@ -32,6 +34,10 @@ set role = 'partner', full_name = 'Nombre Apellido', title = 'Cargo'
 from auth.users u
 where u.id = p.id and u.email = 'correo@ejemplo.com';
 ```
+
+Cada socio puede cambiar su contraseña cuando quiera en **Panel → Seguridad**.
+Para obligar a alguien a cambiarla de nuevo (por ejemplo, tras darle otra temporal):
+`update public.profiles set must_change_password = true where id = '<uuid>';`
 
 Para quitar el acceso: `role = 'none'` (o borrar el usuario en Authentication).
 

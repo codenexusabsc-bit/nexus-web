@@ -16,5 +16,6 @@ export const config = {
     "/panel/:path*",
     "/login",
     "/restablecer",
+    "/cambiar-contrasena",
   ],
 };
