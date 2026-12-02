@@ -11,6 +11,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const next = searchParams.get("next") ?? "";
   const changed = searchParams.get("cambio") === "1";
+  const expired = searchParams.get("expirada") === "1";
 
   const [state, formAction, pending] = useActionState<LoginState, FormData>(signIn, {});
 
@@ -20,6 +21,9 @@ export function LoginForm() {
 
       {changed && !state.error && (
         <Alert kind="ok">Contraseña actualizada. Ya puedes iniciar sesión.</Alert>
+      )}
+      {expired && !state.error && (
+        <Alert kind="ok">Tu sesión se cerró tras 30 minutos sin actividad. Vuelve a iniciar sesión.</Alert>
       )}
 
       <Field

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { IDLE_COOKIE, idleCookieOptions, isIdleExpired } from "@/lib/inactividad";
 
 /**
  * Rutas que exigen sesión iniciada. El resto del sitio es público
@@ -60,6 +61,23 @@ export async function updateSession(request: NextRequest) {
     return redirectWithCookies(url, response);
   }
 
+  // Inactividad: más de 30 minutos sin usar el panel cierra la sesión.
+  // No aplica a /restablecer: esa sesión la abre un enlace de recuperación.
+  if (isAuthenticated && isIdleTrackedPath(pathname)) {
+    if (isIdleExpired(request.cookies.get(IDLE_COOKIE)?.value)) {
+      await supabase.auth.signOut({ scope: "local" });
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = "";
+      url.searchParams.set("expirada", "1");
+      url.searchParams.set("next", `${pathname}${search}`);
+      const redirect = redirectWithCookies(url, response);
+      redirect.cookies.delete(IDLE_COOKIE);
+      return redirect;
+    }
+    response.cookies.set(IDLE_COOKIE, String(Date.now()), idleCookieOptions());
+  }
+
   if (isAuthenticated && pathname === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/panel";
@@ -68,6 +86,12 @@ export async function updateSession(request: NextRequest) {
   }
 
   return response;
+}
+
+function isIdleTrackedPath(pathname: string): boolean {
+  return ["/panel", "/cambiar-contrasena"].some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`)
+  );
 }
 
 /** Redirige conservando las cookies de sesión ya refrescadas. */

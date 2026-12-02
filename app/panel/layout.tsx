@@ -5,6 +5,7 @@ import { BrandDrawer } from "@/components/BrandDrawer";
 import { ActiveNav, NavItems } from "@/components/panel/NavItems";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { UserMenu } from "@/components/UserMenu";
+import { IdleLogout } from "@/components/panel/IdleLogout";
 import { SpaceBackground } from "@/components/space/SpaceBackground";
 
 export const metadata: Metadata = {
@@ -36,6 +37,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
         {children}
       </PanelShell>
       <Toaster position="top-right" richColors closeButton />
+      <IdleLogout />
     </>
   );
 }
